@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Yotoqxona boshqaruvi</title>
+<style>
+:root{--bg:#f4f7f6;--card:#fff;--ink:#0f2a24;--mut:#5c746e;--acc:#08765a;--on:#fff;--soft:#e2f2ec;--line:#dbe7e3;--bad:#c0262d;--warn:#965700;color-scheme:light}
+[data-theme=dark]{--bg:#000;--card:#121715;--ink:#eef7f4;--mut:#93aaa3;--acc:#3ddc9f;--on:#002117;--soft:#14352a;--line:#24302c;--bad:#ff8a8f;--warn:#ffc266;color-scheme:dark}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,sans-serif;transition:background .3s,color .3s}
+main{max-width:720px;margin:auto;padding:14px 14px 100px}h1{font-size:28px;line-height:1.15;letter-spacing:-.03em;margin:0}h2{font-size:18px;margin:18px 0 8px}
+.c{background:var(--card);border-radius:22px;padding:18px;margin:12px 0;box-shadow:0 1px 0 var(--line),0 0 0 1px var(--line)}
+input,select,textarea,button{font:inherit;color:inherit;background:var(--card);border:1.5px solid var(--line);border-radius:14px;padding:12px 14px;width:100%;margin:4px 0;transition:transform .15s,border-color .2s,background .2s}
+input:focus,select:focus,textarea:focus,button:focus-visible{outline:0;border-color:var(--acc)}
+button{width:auto;cursor:pointer;font-weight:600}button:active{transform:scale(.93)}.p{background:var(--acc);border-color:var(--acc);color:var(--on)}
+.hero{background:var(--acc);color:var(--on);border-radius:28px;padding:24px 20px;margin-bottom:14px}.hero small{color:inherit;opacity:.85}
+.top{display:flex;gap:8px;justify-content:flex-end;align-items:center}.top select,.top button{width:auto}.hero .top{margin-bottom:28px;color:var(--ink)}
+.win{display:grid;grid-template-columns:repeat(8,1fr);gap:8px;margin-top:20px}.win i{height:22px;border-radius:6px 6px 2px 2px;background:currentColor;opacity:.2;animation:lit .5s forwards}
+nav{position:fixed;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom,0px));max-width:700px;margin:auto;display:flex;gap:4px;overflow-x:auto;background:var(--card);border:1px solid var(--line);border-radius:24px;padding:6px;z-index:3;box-shadow:0 8px 24px #0003}
+nav button{flex:1 0 76px;border:0;font-size:12px;padding:6px 4px;line-height:1.6;white-space:nowrap}nav .p{background:var(--soft);color:var(--acc)}
+.g{display:grid;grid-template-columns:1fr 1fr;gap:10px}.g .c{margin:0}.g .c:first-child{grid-column:1/-1;background:var(--soft)}
+.n{font-size:28px;font-weight:800;display:block}small{color:var(--mut)}.bad{color:var(--bad)}.warn{color:var(--warn)}
+.bar{height:10px;background:var(--soft);border-radius:9px;overflow:hidden;margin:10px 0}.bar i{display:block;height:100%;background:var(--acc);animation:grow .8s ease-out}
+.in>:not(nav),.in #rows>.c,.in .g>.c{animation:up .45s both}.in .g>.c:nth-child(even){animation-delay:.08s}
+#msg:not(:empty){animation:up .3s}
+@keyframes up{from{opacity:0;transform:translateY(16px) scale(.98)}}@keyframes lit{to{opacity:.95}}@keyframes grow{from{width:0}}
+@media(prefers-reduced-motion:reduce){*{animation-duration:.01s!important;animation-delay:0s!important;transition:none!important}}
+</style>
+</head>
+<body><main id="app"></main>
+<script type="module">
+import {initializeApp} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
+import {getAuth,initializeAuth,inMemoryPersistence,signInWithEmailAndPassword,createUserWithEmailAndPassword,signOut,onAuthStateChanged,updatePassword} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
+import {getFirestore,collection,doc,query,where,onSnapshot,setDoc,updateDoc,deleteDoc,writeBatch} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
+const cfg={apiKey:"AIzaSyDWGYy_ED1M6_fMxVHxCFKpxN2JYMiWayw",authDomain:"yotoqxona-f1a81.firebaseapp.com",projectId:"yotoqxona-f1a81",storageBucket:"yotoqxona-f1a81.firebasestorage.app",messagingSenderId:"534109376705",appId:"1:534109376705:web:e5965c38a363bbc377c440"};
+const app=initializeApp(cfg),auth=getAuth(app),fs=getFirestore(app),auth2=initializeAuth(initializeApp(cfg,"second"),{persistence:inMemoryPersistence});
+const mail=l=>l+"@yotoqxona.app",ADMIN=mail("admin");
+const KEY="yotoqxona_v1",$=s=>document.querySelector(s);
+let db,me=null,tab="bosh",edit=null,q="",subs=[];
+const empty=()=>({st:[],rooms:[],news:[],req:[],pays:[]});db=empty();
+const e=s=>"\uE000"+String(s??"").replace(/[\uE000\uE001]/g,"").replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";")+"\uE001";
+const msg=t=>{let d=$("#msg");if(d)d.textContent=tx(t)};
+const sum=n=>Number(n||0).toLocaleString("ru")+" so‘m";
+const today=()=>new Date().toLocaleDateString("sv");
+const status=s=>{if(!s.due)return"<small>Muddat yo‘q</small>";const d=Math.ceil((new Date(s.due)-new Date(today()))/864e5);return d<0?`<b class=bad>Qarzdor, ${-d} kun</b>`:d<=5?`<b class=warn>${d} kun qoldi</b>`:`${e(s.due)} gacha`};
+const F=[["name","Ism familiya"],["tel","Telefon","tel"],["parent","Ota-ona telefoni","tel"],["faculty","Fakultet"],["course","Kurs","number"],["home","Qayerdan kelgan"],["room","Xona (bino-qavat-raqam)"],["fee","Oylik to‘lov","number"],["due","Keyingi to‘lov sanasi","date"],["login","Talaba logini"],["pass","Talaba paroli"]];
+const inp=(id,l,v="",t="text")=>`<label><small>${l}</small><input id="${id}" type="${t}" value="${e(v)}"></label>`;
+const btn=(a,t,id="",c="")=>`<button class="${c}" data-a="${a}" data-id="${id}">${t}</button>`;
+const card=h=>`<div class=c>${h}</div>`;
+const list=(a,f,empty)=>a.length?a.slice().reverse().map(x=>card(f(x))).join(""):card(`<small>${empty}</small>`);
+const name=id=>e(db.st.find(s=>s.id==id)?.name||"O‘chirilgan");
+
+function rows(){return db.st.filter(s=>(s.name+s.room+s.tel).toLowerCase().includes(q.toLowerCase())).map(s=>card(`<b>${e(s.name)}</b> <small>${e(s.faculty)} ${e(s.course)}-kurs</small><br>Xona: ${e(s.room)||"–"}, tel: <a href="tel:${e(s.tel)}">${e(s.tel)}</a><br>${sum(s.fee)}, ${status(s)}<br><select data-pay="${s.id}"><option value="Naqd">Naqd</option><option value="Karta">Karta</option></select>${btn("pay","To‘lov qabul qilish",s.id,"p")} ${btn("edit","Tahrirlash",s.id)} ${btn("del","O‘chirish",s.id)}`)).join("")||card("<small>Talaba topilmadi. «Qo‘shish» bo‘limidan kiriting.</small>")}
+
+const admin={
+bosh(){const debt=db.st.filter(s=>s.due&&s.due<today()),m=today().slice(0,7),p=db.pays.filter(x=>x.date.startsWith(m)),t=k=>sum(p.filter(x=>x.type==k).reduce((a,x)=>a+x.sum,0)),free=db.rooms.reduce((a,r)=>a+Math.max(0,r.cap-db.st.filter(s=>s.room==r.no).length),0);
+return`<div class=g>${[["Talabalar",db.st.length],["Bo‘sh o‘rin",free],["Qarzdorlar",debt.length],["Shu oy naqd",t("Naqd")],["Shu oy karta",t("Karta")]].map(([l,v])=>card(`<small>${l}</small><span class=n>${v}</span>`)).join("")}</div><h2>Qarzdorlar</h2>${list(debt,s=>`${e(s.name)}, ${e(s.tel)}, ${status(s)}`,"Qarzdor yo‘q")}`},
+talaba(){return`<input id=q placeholder="Ism, xona yoki telefon bo‘yicha qidirish" value="${e(q)}"><div id=rows>${rows()}</div>`},
+qosh(){const s=db.st.find(x=>x.id==edit)||{};return card(`<h2>${edit?"Tahrirlash":"Yangi talaba"}</h2>${F.filter(([k])=>!edit||(k!="login"&&k!="pass")).map(([k,l,t])=>inp(k,l,s[k],t)).join("")}${btn("stsave","Saqlash","","p")}`)},
+xona(){return card(inp("rno","Xona raqami (masalan 1-2-14)")+inp("rcap","O‘rinlar soni",4,"number")+btn("room","Xona qo‘shish","","p"))+list(db.rooms,r=>{const a=db.st.filter(s=>s.room==r.no);return`<b>${e(r.no)}</b>: ${a.length}/${e(r.cap)} band<div class=bar><i style="width:${Math.min(100,a.length/r.cap*100)}%"></i></div><small>${a.map(s=>e(s.name)).join(", ")}</small><br>${btn("rdel","O‘chirish",r.no)}`},"Xona yo‘q")},
+tolov(){return btn("csv","Excel (CSV) yuklash")+list(db.pays,p=>`${name(p.sid)}: <b>${sum(p.sum)}</b>, ${p.type}, ${p.date}`,"To‘lov yo‘q")},
+elon(){return card(inp("news","E’lon matni")+btn("news","E’lon berish","","p"))+list(db.news,n=>`${e(n.text)}<br><small>${n.date}</small> ${btn("ndel","O‘chirish",n.id)}`,"E’lon yo‘q")},
+ariza(){return list(db.req,r=>`<b>${name(r.sid)}</b> <small>${r.date}</small><br>${e(r.text)}<br>${r.done?"Bajarildi":btn("done","Bajarildi deb belgilash",r.id,"p")}`,"Ariza yo‘q")},
+sozlama(){return prefs()+card(inp("apass","Yangi parol","","password")+btn("asave","Saqlash","","p"))+card(`<h2>Zaxira nusxa</h2>${btn("backup","Yuklab olish")}`)}};
+
+const student={
+bosh(s){const n=db.st.filter(x=>x.room&&x.room==s.room&&x.id!=s.id);return card(`<h2>${e(s.name)}</h2>Xona: ${e(s.room)}<br>Xonadoshlar: ${n.map(x=>e(x.name)).join(", ")||"yo‘q"}<br>Oylik to‘lov: ${sum(s.fee)}<br>Holat: ${status(s)}`)+"<h2>E’lonlar</h2>"+list(db.news,x=>`${e(x.text)}<br><small>${x.date}</small>`,"E’lon yo‘q")},
+tolov(s){return list(db.pays.filter(p=>p.sid==s.id),p=>`${sum(p.sum)}, ${p.type}, ${p.date}`,"To‘lov yo‘q")},
+ariza(s){return card(`<textarea id=rtext placeholder="Muammo yoki so‘rovingiz (masalan, kran buzilgan)"></textarea>${btn("send","Yuborish","","p")}`)+list(db.req.filter(r=>r.sid==s.id),r=>`${e(r.text)}<br><small>${r.done?"Bajarildi":"Kutilmoqda"}</small>`,"Ariza yo‘q")},
+parol(){return card(inp("np","Yangi parol","","password")+btn("pw","Parolni almashtirish","","p"))+prefs()}};
+
+const D=Object.fromEntries(`Talabalar yotoqxonasi|Студенческое общежитие|Student dormitory
+Login|Логин|Login
+Parol|Пароль|Password
+Kirish|Войти|Sign in
+Login yoki parol noto‘g‘ri|Неверный логин или пароль|Wrong login or password
+Admin paneli|Панель администратора|Admin panel
+Talaba kabineti|Кабинет студента|Student account
+Chiqish|Выйти|Sign out
+Bosh|Главная|Home
+Talabalar|Студенты|Students
+Qo‘shish|Добавить|Add
+Xonalar|Комнаты|Rooms
+To‘lovlar|Платежи|Payments
+E’lonlar|Объявления|News
+Arizalar|Заявки|Requests
+Ariza|Заявка|Request
+Sozlamalar|Настройки|Settings
+To‘lovlarim|Мои платежи|My payments
+Bo‘sh o‘rin|Свободные места|Free beds
+Qarzdorlar|Должники|Debtors
+Shu oy naqd|Наличными за месяц|Cash this month
+Shu oy karta|Картой за месяц|Card this month
+Qarzdor yo‘q|Должников нет|No debtors
+Ism, xona yoki telefon bo‘yicha qidirish|Поиск по имени, комнате, телефону|Search by name, room or phone
+Talaba topilmadi. «Qo‘shish» bo‘limidan kiriting.|Студентов нет. Добавьте в разделе «Добавить».|No students found. Use “Add”.
+To‘lov qabul qilish|Принять оплату|Accept payment
+Tahrirlash|Изменить|Edit
+O‘chirish|Удалить|Delete
+Yangi talaba|Новый студент|New student
+Saqlash|Сохранить|Save
+Ism familiya|Имя и фамилия|Full name
+Telefon|Телефон|Phone
+Ota-ona telefoni|Телефон родителей|Parent’s phone
+Fakultet|Факультет|Faculty
+Kurs|Курс|Year
+Qayerdan kelgan|Откуда приехал|Home region
+Xona (bino-qavat-raqam)|Комната (корпус-этаж-номер)|Room (building-floor-number)
+Oylik to‘lov|Оплата в месяц|Monthly fee
+Keyingi to‘lov sanasi|Дата следующей оплаты|Next payment date
+Talaba logini|Логин студента|Student login
+Talaba paroli|Пароль студента|Student password
+Xona raqami (masalan 1-2-14)|Номер комнаты (например 1-2-14)|Room number (e.g. 1-2-14)
+O‘rinlar soni|Количество мест|Number of beds
+Xona qo‘shish|Добавить комнату|Add room
+band|занято|occupied
+Xona yo‘q|Комнат нет|No rooms
+Excel (CSV) yuklash|Скачать Excel (CSV)|Download Excel (CSV)
+To‘lov yo‘q|Платежей нет|No payments
+E’lon matni|Текст объявления|Announcement text
+E’lon berish|Опубликовать|Publish
+E’lon yo‘q|Объявлений нет|No announcements
+Bajarildi|Выполнено|Done
+Bajarildi deb belgilash|Отметить выполненной|Mark as done
+Ariza yo‘q|Заявок нет|No requests
+Admin login|Логин администратора|Admin login
+Yangi parol|Новый пароль|New password
+Zaxira nusxa|Резервная копия|Backup
+Yuklab olish|Скачать|Download
+Xona|Комната|Room
+Xonadoshlar|Соседи|Roommates
+yo‘q|нет|none
+Holat|Статус|Status
+Muammo yoki so‘rovingiz (masalan, kran buzilgan)|Ваша проблема или просьба (например, сломан кран)|Your problem or request (e.g. broken tap)
+Yuborish|Отправить|Send
+Kutilmoqda|Ожидает|Pending
+Parolni almashtirish|Сменить пароль|Change password
+Muddat yo‘q|Срок не указан|No due date
+Qarzdor|Долг|Overdue
+kun qoldi|дн. осталось|days left
+kun|дн.|days
+gacha|— срок|due
+Naqd|Наличные|Cash
+Karta|Карта|Card
+so‘m|сум|UZS
+kurs|курс|year
+tel|тел.|phone
+Xotiraga saqlanmadi|Не удалось сохранить|Could not save
+Ism, login va parol kerak|Нужны имя, логин и пароль|Name, login and password required
+Bu login band|Логин занят|Login already taken
+Bu xonada bo‘sh o‘rin yo‘q|В комнате нет мест|Room is full
+Avval oylik to‘lov summasini kiriting|Сначала укажите сумму оплаты|Set the monthly fee first
+Xona raqami yoki o‘rin soni xato|Неверный номер или число мест|Invalid room or bed count
+Kamida 4 ta belgi|Минимум 4 символа|At least 4 characters
+Parol almashtirildi|Пароль изменён|Password changed
+Login bo‘sh yoki band|Логин пуст или занят|Login empty or taken
+Saqlandi|Сохранено|Saved
+Tiklandi|Восстановлено|Restored
+Fayl noto‘g‘ri|Неверный файл|Invalid file
+Yana bosing: o‘chiriladi|Нажмите ещё раз для удаления|Tap again to delete
+Til va fon|Язык и тема|Language and theme
+Parol kamida 6 ta belgi bo‘lsin|Пароль не менее 6 символов|Password needs 6+ characters
+Chiqib, qayta kiring|Выйдите и войдите снова|Sign out and sign in again
+Internet yo‘q|Нет интернета|No internet
+Ruxsat yo‘q|Нет доступа|Permission denied
+Xatolik|Ошибка|Error
+Login faqat lotin harflari va raqamlardan bo‘lsin|Логин: только латиница и цифры|Login: Latin letters and digits only`.split("\n").map(l=>{const a=l.split("|");return[a[0],a]}));
+let lang="uz",theme="light";try{lang=localStorage.getItem("y_lang")||lang;theme=localStorage.getItem("y_theme")||theme}catch(x){}
+const RX=new RegExp("(?<![\\p{L}‘’])("+Object.keys(D).sort((a,b)=>b.length-a.length).map(k=>k.replace(/[()?.]/g,"\\$&")).join("|")+")(?![\\p{L}‘’])","gu");
+const L="a b d e f g h i j k l m n o p q r s t u v x y z".split(" "),C="а б д е ф г ҳ и ж к л м н о п қ р с т у в х й з".split(" ");
+const PAIRS=[["yo‘","йў"],["o‘","ў"],["g‘","ғ"],["sh","ш"],["ch","ч"],["yo","ё"],["yu","ю"],["ya","я"],["ye","е"],...L.map((c,i)=>[c,C[i]]),["’","ъ"]];
+const cyr=t=>t.split(/(Excel|CSV)/).map((w,i)=>i%2?w:w.replace(/(?<![\p{L}‘’])e/gu,"э").replace(/(?<![\p{L}‘’])E/gu,"Э").replace(new RegExp(PAIRS.map(p=>p[0]).join("|"),"gi"),m=>{const r=PAIRS.find(p=>p[0]==m.toLowerCase())[1];return m[0]!=m[0].toLowerCase()?r.toUpperCase():r})).join("");
+const tx=t=>lang=="uzc"?cyr(t):lang=="uz"?t:t.replace(RX,k=>D[k][lang=="ru"?1:2]);
+const tr=s=>String(s).split(/(\uE000[^\uE001]*\uE001|<[^>]*>)/).map((p,i)=>i%2?p.replace(/placeholder="([^"\uE000]*)"/,(m,t)=>`placeholder="${tx(t)}"`):tx(p)).join("").replace(/[\uE000\uE001]/g,"");
+const tools=()=>`<div class=top><select id=lang aria-label="Language">${[["uz","O\uE000‘\uE001zbekcha"],["uzc","\uE000Ўзбекча\uE001"],["ru","\uE000Русский\uE001"],["en","\uE000English\uE001"]].map(([k,n])=>`<option value=${k} ${k==lang?"selected":""}>${n}</option>`).join("")}</select>${btn("theme",theme=="dark"?"☀️":"🌙")}</div>`;
+const prefs=()=>card("<h2>Til va fon</h2>"+tools());
+const TABS={a:[["bosh","🏠 Bosh"],["talaba","🎓 Talabalar"],["qosh","➕ Qo‘shish"],["xona","🛏️ Xonalar"],["tolov","💳 To‘lovlar"],["elon","📢 E’lonlar"],["ariza","📝 Arizalar"],["sozlama","⚙️ Sozlamalar"]],s:[["bosh","🏠 Bosh"],["tolov","💳 To‘lovlarim"],["ariza","📝 Ariza"],["parol","⚙️ Sozlamalar"]]};
+let view="";
+function draw(){const v=me+tab+edit,keep=v==view?[...document.querySelectorAll("input[id],textarea[id],select[data-pay]")].map(x=>[x.id?"#"+x.id:`[data-pay="${x.dataset.pay}"]`,x.value]):[];$("#app").className=v!=view?"in":"";view=v;document.documentElement.dataset.theme=theme;document.documentElement.lang=lang=="uzc"?"uz-Cyrl":lang;
+if(!me){$("#app").innerHTML=tr(`<div class=hero>${tools()}<h1>Talabalar yotoqxonasi</h1><div class=win>${[...Array(16)].map((_,i)=>`<i style="animation-delay:${(i*5%16)*.1}s"></i>`).join("")}</div></div>${card(inp("lg","Login")+inp("pw1","Parol","","password")+btn("in","Kirish","","p")+"<p id=msg class=bad></p>")}`);return}
+const s=db.st.find(x=>x.id==me);
+$("#app").innerHTML=tr(`<div class=hero><div class=top>${btn("out","Chiqish")}</div><h1>${me=="a"?"Admin paneli":"Talaba kabineti"}</h1></div><nav>${TABS[me=="a"?"a":"s"].map(([k,l])=>btn("tab",l.replace(" ","<br>"),k,k==tab?"p":"")).join("")}</nav><p id=msg class=warn></p>${me=="a"?admin[tab]():student[tab](s)}`);
+const n=$("nav");n.scrollLeft=$("nav .p").offsetLeft-70;keep.forEach(([k,x])=>{const el=$(k);if(el)el.value=x})}
+const val=i=>$("#"+i).value.trim();
+function down(n,t){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([t]));a.download=n;a.click()}
+const fail=x=>msg(({"auth/invalid-credential":"Login yoki parol noto‘g‘ri","auth/email-already-in-use":"Bu login band","auth/weak-password":"Parol kamida 6 ta belgi bo‘lsin","auth/requires-recent-login":"Chiqib, qayta kiring","auth/network-request-failed":"Internet yo‘q","permission-denied":"Ruxsat yo‘q"})[x.code]||"Xatolik: "+x.code);
+const list_=(ref,fn)=>subs.push(onSnapshot(ref,s=>fn(s.docs.map(d=>({...d.data(),id:d.id}))),fail));
+onAuthStateChanged(auth,u=>{subs.forEach(f=>f());subs=[];db=empty();edit=null;q="";tab="bosh";view="";
+if(!u){me=null;return draw()}
+if(u.email==ADMIN){me="a";for(const [c,k] of [["students","st"],["rooms","rooms"],["news","news"],["req","req"],["pays","pays"]])list_(collection(fs,c),a=>{db[k]=a;draw()});return draw()}
+let self,mates=[],room,un;
+const show=()=>{me=u.uid;db.st=[self,...mates.filter(m=>m.id!=u.uid)];draw()};
+subs.push(onSnapshot(doc(fs,"students",u.uid),d=>{if(!d.exists())return signOut(auth);self={...d.data(),id:d.id};
+if(self.room!==room){room=self.room;mates=[];un?.();if(room){un=onSnapshot(query(collection(fs,"mates"),where("room","==",room)),s=>{mates=s.docs.map(x=>({...x.data(),id:x.id}));show()},fail);subs.push(un)}}show()},fail));
+list_(collection(fs,"news"),a=>{db.news=a;if(self)draw()});
+for(const k of ["pays","req"])list_(query(collection(fs,k),where("sid","==",u.uid)),a=>{db[k]=a;if(self)draw()})});
+document.onclick=async ev=>{const b=ev.target.closest("[data-a]");if(!b||b.disabled)return;const a=b.dataset.a,id=b.dataset.id,s=db.st.find(x=>x.id==id),uid=String(Date.now()),at=(c,i)=>doc(fs,c,i);
+if(["del","rdel","ndel"].includes(a)&&!b.ok){b.ok=1;b.textContent=tx("Yana bosing: o‘chiriladi");return}
+if(a=="theme"){theme=theme=="dark"?"light":"dark";try{localStorage.setItem("y_theme",theme)}catch(x){}return draw()}
+if(a=="tab"){tab=id;edit=null;return draw()}
+if(a=="edit"){edit=id;tab="qosh";return draw()}
+b.disabled=true;
+try{
+if(a=="in")await signInWithEmailAndPassword(auth,mail(val("lg").toLowerCase()),val("pw1"));
+else if(a=="out")await signOut(auth);
+else if(a=="stsave"){const old=edit,o=Object.fromEntries(F.filter(([k])=>!old||(k!="login"&&k!="pass")).map(([k])=>[k,val(k)]));
+if(!o.name||(!old&&(!o.login||!o.pass)))return msg("Ism, login va parol kerak");
+const r=db.rooms.find(x=>x.no==o.room);if(r&&db.st.filter(x=>x.room==o.room&&x.id!=old).length>=r.cap)return msg("Bu xonada bo‘sh o‘rin yo‘q");
+let sid=old;if(!old){o.login=o.login.toLowerCase();if(o.login=="admin"||!/^[a-z0-9._-]+$/.test(o.login))return msg("Login faqat lotin harflari va raqamlardan bo‘lsin");
+sid=(await createUserWithEmailAndPassword(auth2,mail(o.login),o.pass)).user.uid;await signOut(auth2);delete o.pass}
+const w=writeBatch(fs);w.set(at("students",sid),o,{merge:true});w.set(at("mates",sid),{name:o.name,room:o.room});await w.commit();edit=null;tab="talaba";draw()}
+else if(a=="pay"){if(!(+s.fee>0))return msg("Avval oylik to‘lov summasini kiriting");const d=new Date(s.due||today()),day=d.getDate();d.setDate(1);d.setMonth(d.getMonth()+1);d.setDate(Math.min(day,new Date(d.getFullYear(),d.getMonth()+1,0).getDate()));
+const w=writeBatch(fs);w.set(at("pays",uid),{sid:id,sum:+s.fee,type:$(`[data-pay="${id}"]`).value,date:today()});w.update(at("students",id),{due:d.toLocaleDateString("sv")});await w.commit()}
+else if(a=="del"){const w=writeBatch(fs);w.delete(at("students",id));w.delete(at("mates",id));await w.commit()}
+else if(a=="room"){const no=val("rno"),cap=+val("rcap");if(!no||cap<1||db.rooms.some(r=>r.no==no))return msg("Xona raqami yoki o‘rin soni xato");await setDoc(at("rooms",uid),{no,cap})}
+else if(a=="rdel")await deleteDoc(at("rooms",db.rooms.find(r=>r.no==id).id));
+else if(a=="news"){if(val("news")){await setDoc(at("news",uid),{text:val("news"),date:today()});$("#news").value=""}}
+else if(a=="ndel")await deleteDoc(at("news",id));
+else if(a=="send"){if(val("rtext")){await setDoc(at("req",uid),{sid:me,text:val("rtext"),date:today(),done:false});$("#rtext").value=""}}
+else if(a=="done")await updateDoc(at("req",id),{done:true});
+else if(a=="pw"||a=="asave"){const p=val(a=="pw"?"np":"apass");if(p.length<6)return msg("Parol kamida 6 ta belgi bo‘lsin");await updatePassword(auth.currentUser,p);msg("Parol almashtirildi")}
+else if(a=="csv")down("tolovlar.csv","\ufeffTalaba;Summa;Turi;Sana\n"+db.pays.map(p=>[db.st.find(x=>x.id==p.sid)?.name||"",p.sum,p.type,p.date].map(v=>'"'+String(v).replace(/^[=+\-@]/,"'$&").replace(/"/g,'""')+'"').join(";")).join("\n"));
+else if(a=="backup")down("zaxira.json",JSON.stringify(db));
+}catch(x){fail(x)}finally{b.disabled=false}};
+document.oninput=ev=>{if(ev.target.id=="q"){q=ev.target.value;$("#rows").innerHTML=tr(rows())}};
+document.onchange=ev=>{if(ev.target.id=="lang"){lang=ev.target.value;try{localStorage.setItem("y_lang",lang)}catch(x){}draw()}};
+draw();
+</script>
+</body>
+</html>
